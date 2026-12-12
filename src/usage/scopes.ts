@@ -15,6 +15,7 @@ import {
 	type DeclarationInfo,
 	getDeclarationDomain,
 } from "./declarations";
+import { UsageDomain } from "./getUsageDomain";
 import { type Scope, ScopeBoundary, ScopeBoundarySelector } from "./Scope";
 
 export enum ConditionalTypeScopeState {
@@ -126,7 +127,7 @@ abstract class AbstractScope implements Scope {
 				}
 
 				for (const use of variable.uses) {
-					if (use.domain & declaration.domain) {
+					if (matchesUsageDomain(declaration.domain, use.domain)) {
 						result.uses.push(use);
 					}
 				}
@@ -154,7 +155,10 @@ abstract class AbstractScope implements Scope {
 
 	protected applyUse(use: Usage, variables = this.variables): boolean {
 		const variable = variables.get(use.location.text);
-		if (variable === undefined || (variable.domain & use.domain) === 0) {
+		if (
+			variable === undefined ||
+			!matchesUsageDomain(variable.domain, use.domain)
+		) {
 			return false;
 		}
 
@@ -506,4 +510,19 @@ function mapDeclaration(declaration: ts.Identifier): DeclarationInfo {
 		domain: getDeclarationDomain(declaration)!,
 		exported: true,
 	};
+}
+
+function matchesUsageDomain(
+	declarationDomain: DeclarationDomain,
+	useDomain: UsageDomain,
+): boolean {
+	return (
+		(declarationDomain & useDomain) !== 0 ||
+		// Type-only imports drop DeclarationDomain.Value (and Namespace to avoid
+		// matching runtime ValueOrNamespace expressions), while still allowing
+		// pure type-level qualifier references (e.g., `type X = NS.Foo`).
+		((declarationDomain & DeclarationDomain.Import) !== 0 &&
+			(declarationDomain & DeclarationDomain.Type) !== 0 &&
+			useDomain === UsageDomain.Namespace)
+	);
 }
