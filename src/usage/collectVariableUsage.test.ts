@@ -678,4 +678,125 @@ describe("collectVariableUsage", () => {
 			uses: [],
 		});
 	});
+
+	test("type-only imports match qualified type references", () => {
+		const sourceFile = createSourceFile(`
+			import type * as NamespaceNS from "./mod";
+			import type { NamedNS } from "./mod";
+			import { type InlineNS } from "./mod";
+			import type DefaultNS from "./mod";
+			import type EqualsNS = require("./mod");
+
+			type A = NamespaceNS.Foo;
+			type B = NamedNS.Foo;
+			type C = InlineNS.Foo;
+			type D = DefaultNS.Foo;
+			type E = EqualsNS.Foo;
+		`);
+
+		const [namespaceNsDecl] = query<ts.Identifier>(
+			sourceFile,
+			"NamespaceImport > Identifier[name='NamespaceNS']",
+		);
+		const [namedNsDecl] = query<ts.Identifier>(
+			sourceFile,
+			"ImportSpecifier > Identifier[name='NamedNS']",
+		);
+		const [inlineNsDecl] = query<ts.Identifier>(
+			sourceFile,
+			"ImportSpecifier > Identifier[name='InlineNS']",
+		);
+		const [defaultNsDecl] = query<ts.Identifier>(
+			sourceFile,
+			"ImportClause > Identifier[name='DefaultNS']",
+		);
+		const [equalsNsDecl] = query<ts.Identifier>(
+			sourceFile,
+			"ImportEqualsDeclaration > Identifier[name='EqualsNS']",
+		);
+
+		const [namespaceNsUse] = query<ts.Identifier>(
+			sourceFile,
+			"TypeAliasDeclaration:has(Identifier[name='A']) QualifiedName > Identifier[name='NamespaceNS']",
+		);
+		const [namedNsUse] = query<ts.Identifier>(
+			sourceFile,
+			"TypeAliasDeclaration:has(Identifier[name='B']) QualifiedName > Identifier[name='NamedNS']",
+		);
+		const [inlineNsUse] = query<ts.Identifier>(
+			sourceFile,
+			"TypeAliasDeclaration:has(Identifier[name='C']) QualifiedName > Identifier[name='InlineNS']",
+		);
+		const [defaultNsUse] = query<ts.Identifier>(
+			sourceFile,
+			"TypeAliasDeclaration:has(Identifier[name='D']) QualifiedName > Identifier[name='DefaultNS']",
+		);
+		const [equalsNsUse] = query<ts.Identifier>(
+			sourceFile,
+			"TypeAliasDeclaration:has(Identifier[name='E']) QualifiedName > Identifier[name='EqualsNS']",
+		);
+
+		const actual = collectVariableUsage(sourceFile);
+
+		expect(actual.get(namespaceNsDecl)).toEqual({
+			declarations: [namespaceNsDecl],
+			domain: DeclarationDomain.Type | DeclarationDomain.Import,
+			exported: false,
+			inGlobalScope: false,
+			uses: [
+				{
+					domain: UsageDomain.Namespace,
+					location: namespaceNsUse,
+				},
+			],
+		});
+		expect(actual.get(namedNsDecl)).toEqual({
+			declarations: [namedNsDecl],
+			domain: DeclarationDomain.Type | DeclarationDomain.Import,
+			exported: false,
+			inGlobalScope: false,
+			uses: [
+				{
+					domain: UsageDomain.Namespace,
+					location: namedNsUse,
+				},
+			],
+		});
+		expect(actual.get(inlineNsDecl)).toEqual({
+			declarations: [inlineNsDecl],
+			domain: DeclarationDomain.Type | DeclarationDomain.Import,
+			exported: false,
+			inGlobalScope: false,
+			uses: [
+				{
+					domain: UsageDomain.Namespace,
+					location: inlineNsUse,
+				},
+			],
+		});
+		expect(actual.get(defaultNsDecl)).toEqual({
+			declarations: [defaultNsDecl],
+			domain: DeclarationDomain.Type | DeclarationDomain.Import,
+			exported: false,
+			inGlobalScope: false,
+			uses: [
+				{
+					domain: UsageDomain.Namespace,
+					location: defaultNsUse,
+				},
+			],
+		});
+		expect(actual.get(equalsNsDecl)).toEqual({
+			declarations: [equalsNsDecl],
+			domain: DeclarationDomain.Type | DeclarationDomain.Import,
+			exported: false,
+			inGlobalScope: false,
+			uses: [
+				{
+					domain: UsageDomain.Namespace,
+					location: equalsNsUse,
+				},
+			],
+		});
+	});
 });
