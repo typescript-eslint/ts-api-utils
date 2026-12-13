@@ -4,8 +4,63 @@ import { describe, expect, it } from "vitest";
 import { createSourceFileAndTypeChecker } from "../test/utils";
 import {
 	getCallSignaturesOfType,
+	getPropertyOfType,
 	getWellKnownSymbolPropertyOfType,
 } from "./getters";
+
+describe("getPropertyOfType", () => {
+	it("returns a property found by a regular name", () => {
+		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+			interface Box {
+				value: string;
+			}
+			declare const box: Box;
+		`);
+
+		const node = (sourceFile.statements.at(-1) as ts.VariableStatement)
+			.declarationList.declarations[0].name;
+		const type = typeChecker.getTypeAtLocation(node);
+
+		expect(
+			getPropertyOfType(type, ts.escapeLeadingUnderscores("value"))?.name,
+		).toBe("value");
+	});
+
+	it("returns undefined when a regular property does not exist", () => {
+		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+			interface Box {
+				value: string;
+			}
+			declare const box: Box;
+		`);
+
+		const node = (sourceFile.statements.at(-1) as ts.VariableStatement)
+			.declarationList.declarations[0].name;
+		const type = typeChecker.getTypeAtLocation(node);
+
+		expect(
+			getPropertyOfType(type, ts.escapeLeadingUnderscores("missing")),
+		).toBeUndefined();
+	});
+
+	it("finds an escaped well-known symbol property name", () => {
+		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+			declare const iterable: {
+				[Symbol.iterator](): Iterator<string>;
+			};
+		`);
+
+		const node = (sourceFile.statements[0] as ts.VariableStatement)
+			.declarationList.declarations[0].name;
+		const type = typeChecker.getTypeAtLocation(node);
+		const property = type
+			.getProperties()
+			.find((symbol) => symbol.escapedName !== undefined);
+
+		expect(property).toBeDefined();
+		expect(getPropertyOfType(type, property!.escapedName)).toBe(property);
+	});
+});
 
 describe("getCallSignaturesOfType", () => {
 	it("returns one call signature when one exists", () => {
