@@ -33,7 +33,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         if: steps.release_version.outputs.release_version != ''
         name: Release
-        run: pnpm dlx release-it --npm.allowSameVersion -i ${{ steps.release_version.outputs.release_version }}
+        run: pnpm dlx release-it --npm.allowSameVersion --git.pushArgs=--tags -i ${{ steps.release_version.outputs.release_version }}
 
       - if: steps.release_version.outputs.release_version != ''
         name: Generate Docs
