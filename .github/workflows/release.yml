@@ -34,7 +34,8 @@ jobs:
         if: steps.release_version.outputs.release_version != ''
         name: Choose npm dist-tag
         run: |
-          if npm view ts-api-utils@latest version | grep -q '^2\.'; then
+          latest=$(npm view ts-api-utils@latest version)
+          if [[ "$latest" == 2.* ]]; then
             echo "args=" >> "$GITHUB_OUTPUT"
           else
             echo "args=--npm.tag=latest-v2 --github.makeLatest=false" >> "$GITHUB_OUTPUT"
@@ -44,7 +45,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         if: steps.release_version.outputs.release_version != ''
         name: Release
-        run: pnpm dlx release-it --npm.allowSameVersion -i ${{ steps.release_version.outputs.release_version }} ${{ steps.dist_tag.outputs.args }}
+        run: pnpm dlx release-it --npm.allowSameVersion --git.pushArgs=--tags -i ${{ steps.release_version.outputs.release_version }} ${{ steps.dist_tag.outputs.args }}
 
 name: Release
 
