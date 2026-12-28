@@ -4,7 +4,6 @@ import { createTypeScriptFromNative } from "./createTypeScriptFromNative";
 
 /** Loads TypeScript 7's modules without an import that bundlers would try to resolve. */
 function createLoader(): (id: string) => Record<string, unknown> {
-	// Every version of Node.js that can require() TypeScript 7's modules has this.
 	// eslint-disable-next-line n/no-unsupported-features/node-builtins
 	const { getBuiltinModule } = process as unknown as {
 		getBuiltinModule: (id: "node:module") => {
@@ -18,6 +17,15 @@ function createLoader(): (id: string) => Record<string, unknown> {
 	);
 }
 
-export default (ts as Partial<typeof ts>).SyntaxKind
-	? ts
-	: createTypeScriptFromNative(ts, createLoader());
+function loadNative() {
+	try {
+		return createTypeScriptFromNative(ts, createLoader());
+	} catch (cause) {
+		throw new Error(
+			`ts-api-utils could not load the API of TypeScript ${ts.version}. TypeScript 7 support needs an unbundled typescript@>=7.1.2 and Node.js ^20.19 or >=22.12.`,
+			{ cause },
+		);
+	}
+}
+
+export default (ts as Partial<typeof ts>).SyntaxKind ? ts : loadNative();
