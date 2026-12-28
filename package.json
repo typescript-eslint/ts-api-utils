@@ -1,10 +1,10 @@
 {
 	"name": "ts-api-utils",
-	"version": "2.5.0",
+	"version": "2.5.1",
 	"description": "Utility functions for working with TypeScript's API. Successor to the wonderful tsutils. 🛠️️",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/JoshuaKGoldberg/ts-api-utils"
+		"url": "https://github.com/typescript-eslint/ts-api-utils"
 	},
 	"license": "MIT",
 	"author": {

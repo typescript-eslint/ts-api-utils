@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.1](https://github.com/typescript-eslint/ts-api-utils/compare/v2.5.0...v2.5.1) (2026-12-28)
+
+### Bug Fixes
+
+- treat properties the checker flags readonly as readonly in isPropertyReadonlyInType (v2 backport) ([#1068](https://github.com/typescript-eslint/ts-api-utils/issues/1068)) ([c11c5c4](https://github.com/typescript-eslint/ts-api-utils/commit/c11c5c4f405d765dfb31885b2323324eea01120a)), closes [#1058](https://github.com/typescript-eslint/ts-api-utils/issues/1058) [#1059](https://github.com/typescript-eslint/ts-api-utils/issues/1059)
+
 # [2.5.0](https://github.com/JoshuaKGoldberg/ts-api-utils/compare/v2.0.0...v2.5.0) (2026-03-19)
 
 ### Bug Fixes

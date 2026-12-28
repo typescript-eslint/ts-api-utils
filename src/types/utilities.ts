@@ -466,6 +466,17 @@ function isReadonlyPropertyIntersection(
 				return getTarget(constituent).readonly;
 			}
 
+			if (
+				isTransientSymbolLinksFlagSet(
+					// TypeScript <5.0 stores checkFlags on the symbol itself
+					(prop as Partial<ts.TransientSymbol>).links ??
+						(prop as unknown as ts.TransientSymbolLinks),
+					ts.CheckFlags.Readonly,
+				)
+			) {
+				return true;
+			}
+
 			switch (
 				isReadonlyPropertyFromMappedType(prop, constituent, name, typeChecker)
 			) {
