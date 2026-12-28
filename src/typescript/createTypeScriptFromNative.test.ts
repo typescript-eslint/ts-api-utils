@@ -91,6 +91,7 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 		let api: API;
 		let nativeFile: ts.SourceFile;
 		let nativeUtils: typeof tsutils;
+		let parseNative: (code: string) => ts.SourceFile;
 
 		beforeAll(async () => {
 			const load = (id: string) =>
@@ -116,19 +117,21 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 				createFileSystemLayer: (files: [string, string][]) => never;
 			};
 			api = new sync.API();
-			nativeFile = api
-				.createSnapshot({
-					createPrograms: [
-						{
-							compilerOptions: { noLib: true, noResolve: true, types: [] },
-							rootFiles: [fileName],
-						},
-					],
-					fileSystem: createFileSystemLayer([[fileName, sourceText]]),
-				})
-				.operation.createdPrograms[0].getSourceFile(
-					fileName,
-				) as unknown as ts.SourceFile;
+			parseNative = (code) =>
+				api
+					.createSnapshot({
+						createPrograms: [
+							{
+								compilerOptions: { noLib: true, noResolve: true, types: [] },
+								rootFiles: [fileName],
+							},
+						],
+						fileSystem: createFileSystemLayer([[fileName, code]]),
+					})
+					.operation.createdPrograms[0].getSourceFile(
+						fileName,
+					) as unknown as ts.SourceFile;
+			nativeFile = parseNative(sourceText);
 		});
 
 		afterAll(() => {
@@ -146,6 +149,14 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 			expect(summarize(nativeUtils, nativeFile)).toEqual(
 				summarize(classicUtils, classicFile),
 			);
+		});
+
+		it("collects variables destructured after a hole", () => {
+			const usage = nativeUtils.collectVariableUsage(
+				parseNative("const [, second] = [];"),
+			);
+
+			expect([...usage.keys()].map(({ text }) => text)).toEqual(["second"]);
 		});
 
 		it("counts the same tokens as classic", () => {

@@ -442,7 +442,11 @@ function forEachDestructuringIdentifier<T>(
 	fn: (element: ts.BindingElement & { name: ts.Identifier }) => T,
 ): T | undefined {
 	for (const element of pattern.elements) {
-		if (element.kind !== ts.SyntaxKind.BindingElement) {
+		if (
+			element.kind !== ts.SyntaxKind.BindingElement ||
+			// TypeScript 7's holes are elements without names.
+			!element.name
+		) {
 			continue;
 		}
 

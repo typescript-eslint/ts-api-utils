@@ -12,7 +12,10 @@ function createLoader(): (id: string) => Record<string, unknown> {
 		};
 	};
 
-	return getBuiltinModule("node:module").createRequire(import.meta.url);
+	return getBuiltinModule("node:module").createRequire(
+		// Bundling this into a CommonJS file leaves it without a URL.
+		import.meta.url ?? __filename,
+	);
 }
 
 /**
