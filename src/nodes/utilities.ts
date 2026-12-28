@@ -5,6 +5,10 @@ import ts from "typescript";
 
 import { isTransientSymbolLinksFlagSet } from "../flags";
 import {
+	isNativeTransientSymbol,
+	isReadonlyNativeSymbol,
+} from "../typescript/nativeObjects";
+import {
 	isConstAssertionExpression,
 	isEntityNameExpression,
 	isNumericOrStringLikeLiteral,
@@ -70,6 +74,17 @@ export function isInConstContext(
 
 				const parameterSymbol =
 					functionSignature.getParameters()[argumentIndex];
+				if (parameterSymbol && isNativeTransientSymbol(parameterSymbol)) {
+					const property = typeChecker
+						.getTypeOfSymbol(parameterSymbol)
+						.getProperties()[argumentIndex] as ts.Symbol | undefined;
+					return (
+						!!property &&
+						isNativeTransientSymbol(property) &&
+						isReadonlyNativeSymbol(property)
+					);
+				}
+
 				if (parameterSymbol === undefined || !("links" in parameterSymbol)) {
 					return false;
 				}

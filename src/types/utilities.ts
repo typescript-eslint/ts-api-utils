@@ -15,6 +15,13 @@ import {
 	isInConstContext,
 } from "../nodes/utilities";
 import { isNumericPropertyName } from "../syntax";
+import {
+	getConstituents,
+	getTarget,
+	isNativeTransientSymbol,
+	isReadonlyNativeSymbol,
+	resolveDeclaration,
+} from "../typescript/nativeObjects";
 import { isTsVersionAtLeast } from "../utils";
 import { getPropertyOfType } from "./getters";
 import {
@@ -40,7 +47,7 @@ import {
  * ```
  */
 export function intersectionConstituents(type: ts.Type): ts.Type[] {
-	return isIntersectionType(type) ? type.types : [type];
+	return isIntersectionType(type) ? getConstituents(type) : [type];
 }
 
 /**
@@ -196,9 +203,10 @@ export function isThenableType(
 		const thenType = typeChecker.getTypeOfSymbolAtLocation(then, node);
 		for (const subConstituent of unionConstituents(thenType)) {
 			for (const signature of subConstituent.getCallSignatures()) {
+				const parameters = signature.getParameters();
 				if (
-					signature.parameters.length !== 0 &&
-					isCallback(typeChecker, signature.parameters[0], node)
+					parameters.length !== 0 &&
+					isCallback(typeChecker, parameters[0], node)
 				) {
 					return true;
 				}
@@ -230,18 +238,21 @@ export function symbolHasReadonlyDeclaration(
 ): boolean {
 	return !!(
 		(symbol.flags & ts.SymbolFlags.Accessor) === ts.SymbolFlags.GetAccessor ||
-		symbol.declarations?.some(
-			(node) =>
-				isModifierFlagSet(node, ts.ModifierFlags.Readonly) ||
-				(ts.isVariableDeclaration(node) &&
-					isNodeFlagSet(node.parent, ts.NodeFlags.Const)) ||
-				(ts.isCallExpression(node) &&
-					isReadonlyAssignmentDeclaration(node, typeChecker)) ||
-				ts.isEnumMember(node) ||
-				((ts.isPropertyAssignment(node) ||
-					ts.isShorthandPropertyAssignment(node)) &&
-					isInConstContext(node, typeChecker)),
-		)
+		symbol.declarations?.some((declaration) => {
+			const node = resolveDeclaration(declaration);
+			return (
+				node &&
+				(isModifierFlagSet(node, ts.ModifierFlags.Readonly) ||
+					(ts.isVariableDeclaration(node) &&
+						isNodeFlagSet(node.parent, ts.NodeFlags.Const)) ||
+					(ts.isCallExpression(node) &&
+						isReadonlyAssignmentDeclaration(node, typeChecker)) ||
+					ts.isEnumMember(node) ||
+					((ts.isPropertyAssignment(node) ||
+						ts.isShorthandPropertyAssignment(node)) &&
+						isInConstContext(node, typeChecker)))
+			);
+		})
 	);
 }
 
@@ -262,7 +273,9 @@ export function symbolHasReadonlyDeclaration(
  * ```
  */
 export function typeConstituents(type: ts.Type): ts.Type[] {
-	return isIntersectionType(type) || isUnionType(type) ? type.types : [type];
+	return isIntersectionType(type) || isUnionType(type)
+		? getConstituents(type)
+		: [type];
 }
 
 /**
@@ -282,7 +295,7 @@ export function typeConstituents(type: ts.Type): ts.Type[] {
  * ```
  */
 export function typeIsLiteral(type: ts.Type): type is ts.LiteralType {
-	if (isTsVersionAtLeast(5, 0)) {
+	if (isTsVersionAtLeast(5, 0) && "isLiteral" in type) {
 		return type.isLiteral();
 	} else {
 		return isTypeFlagSet(
@@ -316,7 +329,7 @@ export const typeParts = typeConstituents;
  * ```
  */
 export function unionConstituents(type: ts.Type): ts.Type[] {
-	return isUnionType(type) ? type.types : [type];
+	return isUnionType(type) ? getConstituents(type) : [type];
 }
 
 /**
@@ -334,7 +347,10 @@ function isCallback(
 	let type: ts.Type | undefined = typeChecker.getApparentType(
 		typeChecker.getTypeOfSymbolAtLocation(param, node),
 	);
-	if ((param.valueDeclaration as ts.ParameterDeclaration).dotDotDotToken) {
+	const declaration = resolveDeclaration(
+		param.valueDeclaration,
+	) as ts.ParameterDeclaration;
+	if (declaration.dotDotDotToken) {
 		// unwrap array type of rest parameter
 		type = type.getNumberIndexType();
 		if (type === undefined) {
@@ -382,21 +398,27 @@ function isReadonlyAssignmentDeclaration(
 		return false;
 	}
 
+	const writableDeclaration = resolveDeclaration(writableProp.valueDeclaration);
 	const writableType =
-		writableProp.valueDeclaration !== undefined &&
-		ts.isPropertyAssignment(writableProp.valueDeclaration)
-			? typeChecker.getTypeAtLocation(writableProp.valueDeclaration.initializer)
+		writableDeclaration !== undefined &&
+		ts.isPropertyAssignment(writableDeclaration)
+			? typeChecker.getTypeAtLocation(writableDeclaration.initializer)
 			: typeChecker.getTypeOfSymbolAtLocation(writableProp, node.arguments[2]);
 	return isFalseLiteralType(writableType);
 }
 
 function isReadonlyPropertyFromMappedType(
+	property: ts.Symbol,
 	type: ts.Type,
 	name: ts.__String,
 	typeChecker: ts.TypeChecker,
 ): boolean | undefined {
 	if (!isObjectType(type) || !isObjectFlagSet(type, ts.ObjectFlags.Mapped)) {
 		return;
+	}
+
+	if (isNativeTransientSymbol(property)) {
+		return isReadonlyNativeSymbol(property);
 	}
 
 	const declaration = type.symbol.declarations![0] as ts.MappedTypeNode;
@@ -432,11 +454,11 @@ function isReadonlyPropertyIntersection(
 				/^(?:[1-9]\d*|0)$/.test(name as string) &&
 				isTupleTypeReference(constituent)
 			) {
-				return constituent.target.readonly;
+				return getTarget(constituent).readonly;
 			}
 
 			switch (
-				isReadonlyPropertyFromMappedType(constituent, name, typeChecker)
+				isReadonlyPropertyFromMappedType(prop, constituent, name, typeChecker)
 			) {
 				case false:
 					return false;

@@ -472,11 +472,13 @@ function isBlockScopedVariableDeclarationList(
 function isGlobalAugmentation(node: ts.ModuleDeclaration) {
 	return (
 		!!(node.flags & ts.NodeFlags.GlobalAugmentation) ||
-		// TypeScript 7 has no flag for these, only a keyword that defaults to `module`.
-		((node as { keyword?: ts.SyntaxKind }).keyword ===
-			ts.SyntaxKind.ModuleKeyword &&
+		// TypeScript 7 has no flag for these, and gives them the same `keyword` as
+		// `module global`, so only a missing keyword before the name sets them apart.
+		("keyword" in node &&
 			ts.isIdentifier(node.name) &&
-			node.name.text === "global")
+			node.name.text === "global" &&
+			node.name.pos === (node.modifiers?.end ?? node.pos) &&
+			node.parent.kind !== ts.SyntaxKind.ModuleDeclaration)
 	);
 }
 
