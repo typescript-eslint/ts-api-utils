@@ -47,6 +47,34 @@ describe("isPropertyReadonlyInType", () => {
 		).toBe(true);
 	});
 
+	it.runIf(isTsVersionAtLeast(5, 0)).each([
+		["Partial<Mutable<Box>>", false],
+		["Partial<Box>", true],
+	])(
+		"uses the property's check flags when %s has no modifiersType",
+		(typeText, expected) => {
+			const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+				interface Box { readonly value: string; }
+				type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+				declare const box: ${typeText};
+			`);
+			const node = sourceFile.statements.at(-1) as ts.VariableStatement;
+			const type = typeChecker.getTypeAtLocation(
+				node.declarationList.declarations[0],
+			);
+			type.getProperties();
+			(type as { modifiersType?: ts.Type }).modifiersType = undefined;
+
+			expect(
+				isPropertyReadonlyInType(
+					type,
+					ts.escapeLeadingUnderscores("value"),
+					typeChecker,
+				),
+			).toBe(expected);
+		},
+	);
+
 	it("does not crash when the type is a mapped type parameter extending any", () => {
 		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
 			type MyType<T> = {

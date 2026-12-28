@@ -8,6 +8,7 @@ import {
 	isNodeFlagSet,
 	isObjectFlagSet,
 	isSymbolFlagSet,
+	isTransientSymbolLinksFlagSet,
 	isTypeFlagSet,
 } from "../flags";
 import {
@@ -432,9 +433,17 @@ function isReadonlyPropertyFromMappedType(
 
 	const { modifiersType } = type as { modifiersType?: ts.Type };
 
-	return (
-		modifiersType && isPropertyReadonlyInType(modifiersType, name, typeChecker)
-	);
+	if (modifiersType) {
+		return isPropertyReadonlyInType(modifiersType, name, typeChecker);
+	}
+
+	// typescript-eslint's adapted TypeScript 7 types don't have a modifiersType.
+	return "links" in property
+		? isTransientSymbolLinksFlagSet(
+				(property as ts.TransientSymbol).links,
+				ts.CheckFlags.Readonly,
+			)
+		: undefined;
 }
 
 function isReadonlyPropertyIntersection(
