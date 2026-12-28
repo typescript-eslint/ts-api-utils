@@ -13,10 +13,6 @@ const syntheticNodeFlags = {
 	Namespace: 1 << 29,
 };
 
-/**
- * TypeScript 7 has no classic compiler API, but its own modules have most of the
- * enums and type guards that this package needs.
- */
 export function createTypeScriptFromNative(
 	{
 		version,

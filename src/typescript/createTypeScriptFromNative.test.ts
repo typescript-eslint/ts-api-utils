@@ -11,7 +11,7 @@ import * as nodeUtils from "../nodes";
 import { createTypeScriptFromNative } from "./createTypeScriptFromNative";
 
 const require = createRequire(import.meta.url);
-// eslint-disable-next-line n/no-unsupported-features/node-builtins -- only checking for it
+// eslint-disable-next-line n/no-unsupported-features/node-builtins
 const canRequireModules = !!(process.features as { require_module?: boolean })
 	.require_module;
 
@@ -46,10 +46,7 @@ function summarize(utils: typeof tsutils, sourceFile: ts.SourceFile) {
 
 	const guards = Object.keys(nodeUtils)
 		.filter(
-			(name) =>
-				/^is[A-Z]/.test(name) &&
-				// These only take specific kinds of nodes.
-				!["isConstAssertionExpression"].includes(name),
+			(name) => /^is[A-Z]/.test(name) && name !== "isConstAssertionExpression",
 		)
 		.map(
 			(name) =>
@@ -168,7 +165,6 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 				return tokens.join(" ");
 			};
 
-			// Classic splits a closing tag's `</`, which TypeScript 7 has as one token.
 			expect(count(nativeUtils, nativeFile)).toBe(
 				count(
 					classicUtils,

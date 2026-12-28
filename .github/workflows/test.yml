@@ -28,7 +28,7 @@ jobs:
           - latest
         ts_version:
           - 4.8.4
-          # TS 7 has no classic API to test with, so it has its own test file.
+          - "5"
           - "6"
 
 name: Test

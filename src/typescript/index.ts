@@ -18,9 +18,6 @@ function createLoader(): (id: string) => Record<string, unknown> {
 	);
 }
 
-/**
- * What the build uses in place of `typescript`, whose version 7 only exports its version.
- */
 export default (ts as Partial<typeof ts>).SyntaxKind
 	? ts
 	: createTypeScriptFromNative(ts, createLoader());
