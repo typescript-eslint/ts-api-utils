@@ -7,9 +7,10 @@ export default defineConfig({
 	clean: true,
 	dts: true,
 	entry: ["src/index.ts"],
-	esbuildOptions(options) {
-		// The CommonJS build has a __filename to use instead.
-		options.logOverride = { "empty-import-meta": "silent" };
+	esbuildOptions(options, { format }) {
+		if (format === "cjs") {
+			options.define = { ...options.define, "import.meta.url": "__filename" };
+		}
 	},
 	esbuildPlugins: [
 		{

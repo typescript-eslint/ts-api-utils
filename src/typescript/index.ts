@@ -12,9 +12,7 @@ function createLoader(): (id: string) => Record<string, unknown> {
 		};
 	};
 
-	return getBuiltinModule("node:module").createRequire(
-		typeof __filename === "string" ? __filename : import.meta.url,
-	);
+	return getBuiltinModule("node:module").createRequire(import.meta.url);
 }
 
 /**
