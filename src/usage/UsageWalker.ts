@@ -368,7 +368,7 @@ export class UsageWalker {
 		node: ts.ModuleDeclaration,
 		next: (node: ts.Node, scope: Scope) => void,
 	) {
-		if (node.flags & ts.NodeFlags.GlobalAugmentation) {
+		if (isGlobalAugmentation(node)) {
 			return next(
 				node,
 				this.#scope.createOrReuseNamespaceScope("-global", false, true, false),
@@ -463,6 +463,17 @@ function isBlockScopedVariableDeclarationList(
 	declarationList: ts.VariableDeclarationList,
 ): boolean {
 	return (declarationList.flags & ts.NodeFlags.BlockScoped) !== 0;
+}
+
+function isGlobalAugmentation(node: ts.ModuleDeclaration) {
+	return (
+		!!(node.flags & ts.NodeFlags.GlobalAugmentation) ||
+		// TypeScript 7 has no flag for these, only a keyword that defaults to `module`.
+		((node as { keyword?: ts.SyntaxKind }).keyword ===
+			ts.SyntaxKind.ModuleKeyword &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === "global")
+	);
 }
 
 function isNamespaceExported(node: ts.NamespaceDeclaration) {

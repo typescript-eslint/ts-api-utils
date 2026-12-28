@@ -28,10 +28,8 @@ jobs:
           - latest
         ts_version:
           - 4.8.4
-          - latest
-          # TS 6 rc. Once TS 6 is released, this can be removed, since it will
-          # be superseded by `latest`
-          - rc
+          # TS 7 has no classic API to test with, so it has its own test file.
+          - "6"
 
 name: Test
 

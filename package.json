@@ -88,11 +88,12 @@
 		"typedoc-plugin-konamimojisplosion": "^0.0.2",
 		"typedoc-plugin-mdn-links": "^5.0.0",
 		"typescript": "^5.7.3",
+		"typescript-7": "npm:typescript@7.1.2",
 		"typescript-eslint": "^8.22.0",
 		"vitest": "^3.0.0"
 	},
 	"peerDependencies": {
-		"typescript": ">=4.8.4"
+		"typescript": ">=4.8.4 <7.0.0 || >=7.1.2"
 	},
 	"packageManager": "pnpm@10.32.1",
 	"engines": {

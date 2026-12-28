@@ -22,9 +22,9 @@ export function isBindableObjectDefinePropertyCall(
 		isEntityNameExpression(node.arguments[0]) &&
 		isNumericOrStringLikeLiteral(node.arguments[1]) &&
 		ts.isPropertyAccessExpression(node.expression) &&
-		node.expression.name.escapedText === "defineProperty" &&
+		node.expression.name.text === "defineProperty" &&
 		ts.isIdentifier(node.expression.expression) &&
-		node.expression.expression.escapedText === "Object"
+		node.expression.expression.text === "Object"
 	);
 }
 
