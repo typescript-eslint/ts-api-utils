@@ -104,5 +104,5 @@ Once you've generated the docs, you can view them by first running `pnpm docs:se
 
 ## Publishing
 
-Publishing will automatically happen when commits are pushed to the main branch.
-The documentation site will also be automatically updated immediately after each new release.
+Pushing a feature or fix to the `v2` branch opens a release PR, and merging that PR publishes to npm.
+The documentation site is only updated by 3.x releases from the `main` branch.
