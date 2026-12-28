@@ -5,7 +5,8 @@ const shim = path.resolve("src/typescript/index.ts");
 
 export default defineConfig({
 	clean: true,
-	dts: true,
+	// tsup sets the deprecated baseUrl option.
+	dts: { compilerOptions: { ignoreDeprecations: "6.0" } },
 	entry: ["src/index.ts"],
 	esbuildOptions(options, { format }) {
 		if (format === "cjs") {
