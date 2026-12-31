@@ -5,13 +5,10 @@ type NativeModule = Record<string, unknown>;
 type NativeSyntaxKind = Record<string, number>;
 
 /**
- * Bits that TypeScript 7's `NodeFlags` leaves free, for flags that it models structurally.
- * typescript-eslint sets the same ones on the nodes that it adapts from TypeScript 7.
+ * A bit that TypeScript 7's `NodeFlags` leaves free, for a flag that it models structurally.
+ * typescript-eslint sets the same one on the nodes that it adapts from TypeScript 7.
  */
-const syntheticNodeFlags = {
-	GlobalAugmentation: 1 << 30,
-	Namespace: 1 << 29,
-};
+const GlobalAugmentation = 1 << 30;
 
 export function createTypeScriptFromNative(
 	{
@@ -31,9 +28,6 @@ export function createTypeScriptFromNative(
 
 	return {
 		...load("typescript/sync"),
-		...load("typescript/ast/utils"),
-		...load("typescript/ast/scanner"),
-		...load("typescript/ast/is"),
 		...ast,
 
 		forEachChild: <T>(
@@ -54,7 +48,7 @@ export function createTypeScriptFromNative(
 			SyntaxKind.StringLiteral,
 			SyntaxKind.NoSubstitutionTemplateLiteral,
 		),
-		NodeFlags: { ...(ast.NodeFlags as object), ...syntheticNodeFlags },
+		NodeFlags: { ...(ast.NodeFlags as object), GlobalAugmentation },
 		SyntaxKind: { ...SyntaxKind, EndOfFileToken: SyntaxKind.EndOfFile },
 		version,
 		versionMajorMinor,

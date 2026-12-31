@@ -8,7 +8,6 @@ import {
 	isNodeFlagSet,
 	isObjectFlagSet,
 	isSymbolFlagSet,
-	isTransientSymbolLinksFlagSet,
 	isTypeFlagSet,
 } from "../flags";
 import {
@@ -19,8 +18,7 @@ import { isNumericPropertyName } from "../syntax";
 import {
 	getConstituents,
 	getTarget,
-	isNativeTransientSymbol,
-	isReadonlyNativeSymbol,
+	isReadonlyTransientSymbol,
 	resolveDeclaration,
 } from "../typescript/nativeObjects";
 import { isTsVersionAtLeast } from "../utils";
@@ -408,8 +406,8 @@ function isReadonlyAssignmentDeclaration(
 	return isFalseLiteralType(writableType);
 }
 
+/** Expects a property that isn't readonly according to {@link isReadonlyTransientSymbol}. */
 function isReadonlyPropertyFromMappedType(
-	property: ts.Symbol,
 	type: ts.Type,
 	name: ts.__String,
 	typeChecker: ts.TypeChecker,
@@ -418,8 +416,10 @@ function isReadonlyPropertyFromMappedType(
 		return;
 	}
 
-	if (isNativeTransientSymbol(property)) {
-		return isReadonlyNativeSymbol(property);
+	const { modifiersType } = type as { modifiersType?: ts.Type };
+	if (!modifiersType) {
+		// TypeScript 7's types don't have one, so the property's own flags decide.
+		return false;
 	}
 
 	const declaration = type.symbol.declarations![0] as ts.MappedTypeNode;
@@ -431,19 +431,7 @@ function isReadonlyPropertyFromMappedType(
 		return declaration.readonlyToken.kind !== ts.SyntaxKind.MinusToken;
 	}
 
-	const { modifiersType } = type as { modifiersType?: ts.Type };
-
-	if (modifiersType) {
-		return isPropertyReadonlyInType(modifiersType, name, typeChecker);
-	}
-
-	// typescript-eslint's adapted TypeScript 7 types don't have a modifiersType.
-	return "links" in property
-		? isTransientSymbolLinksFlagSet(
-				(property as ts.TransientSymbol).links,
-				ts.CheckFlags.Readonly,
-			)
-		: undefined;
+	return isPropertyReadonlyInType(modifiersType, name, typeChecker);
 }
 
 function isReadonlyPropertyIntersection(
@@ -466,19 +454,12 @@ function isReadonlyPropertyIntersection(
 				return getTarget(constituent).readonly;
 			}
 
-			if (
-				isTransientSymbolLinksFlagSet(
-					// TypeScript <5.0 stores checkFlags on the symbol itself
-					(prop as Partial<ts.TransientSymbol>).links ??
-						(prop as unknown as ts.TransientSymbolLinks),
-					ts.CheckFlags.Readonly,
-				)
-			) {
+			if (isReadonlyTransientSymbol(prop)) {
 				return true;
 			}
 
 			switch (
-				isReadonlyPropertyFromMappedType(prop, constituent, name, typeChecker)
+				isReadonlyPropertyFromMappedType(constituent, name, typeChecker)
 			) {
 				case false:
 					return false;

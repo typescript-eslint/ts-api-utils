@@ -3,10 +3,9 @@
 
 import ts from "typescript";
 
-import { isTransientSymbolLinksFlagSet } from "../flags";
 import {
 	isNativeTransientSymbol,
-	isReadonlyNativeSymbol,
+	isReadonlyTransientSymbol,
 } from "../typescript/nativeObjects";
 import {
 	isConstAssertionExpression,
@@ -72,39 +71,22 @@ export function isInConstContext(
 					return false;
 				}
 
-				const parameterSymbol =
-					functionSignature.getParameters()[argumentIndex];
-				if (parameterSymbol && isNativeTransientSymbol(parameterSymbol)) {
-					const property = typeChecker
-						.getTypeOfSymbol(parameterSymbol)
-						.getProperties()[argumentIndex] as ts.Symbol | undefined;
-					return (
-						!!property &&
-						isNativeTransientSymbol(property) &&
-						isReadonlyNativeSymbol(property)
-					);
-				}
-
-				if (parameterSymbol === undefined || !("links" in parameterSymbol)) {
+				const parameterSymbol = functionSignature.getParameters()[
+					argumentIndex
+				] as ts.Symbol | undefined;
+				if (parameterSymbol === undefined) {
 					return false;
 				}
 
-				const parameterSymbolLinks = (parameterSymbol as ts.TransientSymbol)
-					.links;
-
-				const propertySymbol =
-					parameterSymbolLinks.type?.getProperties()?.[argumentIndex];
-				if (propertySymbol === undefined || !("links" in propertySymbol)) {
-					return false;
-				}
+				const parameterType = isNativeTransientSymbol(parameterSymbol)
+					? typeChecker.getTypeOfSymbol(parameterSymbol)
+					: (parameterSymbol as Partial<ts.TransientSymbol>).links?.type;
+				const propertySymbol = parameterType?.getProperties()[argumentIndex];
 
 				// I believe we only need to check one level deep, regardless of how deep `node` is.
 				return (
-					!!propertySymbol.links &&
-					isTransientSymbolLinksFlagSet(
-						(propertySymbol as ts.TransientSymbol).links,
-						ts.CheckFlags.Readonly,
-					)
+					propertySymbol !== undefined &&
+					isReadonlyTransientSymbol(propertySymbol)
 				);
 			}
 			case ts.SyntaxKind.PrefixUnaryExpression:

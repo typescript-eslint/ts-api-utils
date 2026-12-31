@@ -26,6 +26,12 @@ import {
 import { UsageInfo, UsageInfoCallback } from "./usage";
 import { identifierToKeywordKind } from "./utils";
 
+/**
+ * TypeScript 7 copies types and declarations from JSDoc comments into the tree.
+ * Classic only has them under `jsDoc`, which isn't visited.
+ */
+const ReparsedFlag = (ts.NodeFlags as { Reparsed?: number }).Reparsed ?? 0;
+
 // TODO class decorators resolve outside of class, element and parameter decorator resolve inside/at the class
 // TODO computed property name resolves inside/at the class
 // TODO this and super in all of them are resolved outside of the class
@@ -46,6 +52,10 @@ export class UsageWalker {
 			!isModule,
 		);
 		const cb = (node: ts.Node): void => {
+			if (node.flags & ReparsedFlag) {
+				return;
+			}
+
 			if (isBlockScopeBoundary(node)) {
 				return continueWithScope(
 					node,
@@ -357,7 +367,7 @@ export class UsageWalker {
 
 		if (node.body !== undefined) {
 			scope.beginBody();
-			cb(node.body);
+			cb(getLastChild(node)!);
 		}
 
 		scope.end(varCb);
@@ -461,6 +471,18 @@ function forEachDestructuringIdentifier<T>(
 			return result;
 		}
 	}
+}
+
+/**
+ * Gets a function's body, which is always its last child.
+ * TypeScript 7.1's `body` is another child if the function has a JSDoc `@type`.
+ */
+function getLastChild(node: ts.Node): ts.Node | undefined {
+	let last: ts.Node | undefined;
+	ts.forEachChild(node, (child) => {
+		last = child;
+	});
+	return last;
 }
 
 function isBlockScopedVariableDeclarationList(

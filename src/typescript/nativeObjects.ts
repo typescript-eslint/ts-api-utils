@@ -2,9 +2,7 @@
 
 import ts from "typescript";
 
-interface NativeSymbol extends ts.Symbol {
-	checkFlags: ts.CheckFlags;
-}
+import { isSymbolFlagSet, isTransientSymbolLinksFlagSet } from "../flags";
 
 export function getConstituents(type: ts.UnionOrIntersectionType): ts.Type[] {
 	return (
@@ -18,19 +16,25 @@ export function getTarget<T extends ts.TypeReference>(type: T): T["target"] {
 		: (type as unknown as { getTarget: () => T["target"] }).getTarget();
 }
 
-export function isNativeTransientSymbol(
-	symbol: ts.Symbol,
-): symbol is NativeSymbol {
+export function isNativeTransientSymbol(symbol: ts.Symbol): boolean {
 	return (
-		!!(symbol.flags & ts.SymbolFlags.Transient) &&
+		isSymbolFlagSet(symbol, ts.SymbolFlags.Transient) &&
 		"getMembers" in symbol &&
 		// typescript-eslint's adapted symbols have both.
 		!("links" in symbol)
 	);
 }
 
-export function isReadonlyNativeSymbol(symbol: NativeSymbol): boolean {
-	return !!(symbol.checkFlags & ts.CheckFlags.Readonly);
+export function isReadonlyTransientSymbol(symbol: ts.Symbol): boolean {
+	return (
+		isSymbolFlagSet(symbol, ts.SymbolFlags.Transient) &&
+		isTransientSymbolLinksFlagSet(
+			// TypeScript <5.0 and TypeScript 7 store checkFlags on the symbol itself
+			(symbol as Partial<ts.TransientSymbol>).links ??
+				(symbol as unknown as ts.TransientSymbolLinks),
+			ts.CheckFlags.Readonly,
+		)
+	);
 }
 
 export function resolveDeclaration<T extends ts.Node>(

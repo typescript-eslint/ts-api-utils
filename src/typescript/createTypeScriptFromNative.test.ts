@@ -18,6 +18,7 @@ const canRequireModules = !!(process.features as { require_module?: boolean })
 	.require_module;
 
 const fileName = "/file.tsx";
+const jsFileName = "/file.js";
 
 const sourceText = `// leading
 import { a as b, type C } from "a";
@@ -186,11 +187,24 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 		let api: API;
 		let nativeFile: ts.SourceFile;
 		let nativeUtils: typeof tsutils;
-		let checkNative: (code: string) => {
+		let checkNative: (
+			code: string,
+			file?: string,
+		) => {
 			sourceFile: ts.SourceFile;
 			typeChecker: ts.TypeChecker;
 		};
-		const parseNative = (code: string) => checkNative(code).sourceFile;
+		const parseNative = (code: string, file?: string) =>
+			checkNative(code, file).sourceFile;
+		const parseClassic = (code: string, file = fileName) =>
+			ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+		const getTokens = (utils: typeof tsutils, sourceFile: ts.SourceFile) => {
+			const tokens: string[] = [];
+			utils.forEachToken(sourceFile, (token) => {
+				tokens.push(token.getText(sourceFile));
+			});
+			return tokens.join(" ").trim();
+		};
 
 		beforeAll(async () => {
 			const load = (id: string) =>
@@ -216,26 +230,25 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 				createFileSystemWithLib: (files: [string, string][]) => never;
 			};
 			api = new sync.API();
-			checkNative = (code) => {
+			checkNative = (code, file = fileName) => {
 				const snapshot = api.createSnapshot({
 					createPrograms: [
 						{
 							compilerOptions: {
+								allowJs: true,
 								lib: ["lib.es2018.d.ts"],
 								noResolve: true,
 								strict: false,
 								types: [],
 							},
-							rootFiles: [fileName],
+							rootFiles: [file],
 						},
 					],
-					fileSystem: createFileSystemWithLib([[fileName, code]]),
+					fileSystem: createFileSystemWithLib([[file, code]]),
 				});
 				const [program] = snapshot.operation.createdPrograms;
 				return {
-					sourceFile: program.getSourceFile(
-						fileName,
-					) as unknown as ts.SourceFile,
+					sourceFile: program.getSourceFile(file) as unknown as ts.SourceFile,
 					typeChecker: snapshot.getProjects()[0]
 						.checker as unknown as ts.TypeChecker,
 				};
@@ -248,15 +261,8 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 		});
 
 		it("gives the same results for TypeScript 7's nodes as for classic's", () => {
-			const classicFile = ts.createSourceFile(
-				fileName,
-				sourceText,
-				ts.ScriptTarget.Latest,
-				true,
-			);
-
 			expect(summarize(nativeUtils, nativeFile)).toEqual(
-				summarize(classicUtils, classicFile),
+				summarize(classicUtils, parseClassic(sourceText)),
 			);
 		});
 
@@ -294,33 +300,81 @@ describe.skipIf(!canRequireModules || parseInt(ts.versionMajorMinor) < 5)(
 				);
 
 			expect(collect(nativeUtils, parseNative(code))).toEqual(
-				collect(
-					classicUtils,
-					ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true),
+				collect(classicUtils, parseClassic(code)),
+			);
+		});
+
+		it.each([
+			"/** @callback Cb @param {string} cbParam */ function f() {}",
+			"/** @import { Foo } from './foo' */ let x;",
+			"/** @overload @param {string} a */ /** @param {any} b */ function f(b) {}",
+			"/** @template T @param {T} a @returns {T} */ function f(a) { return a; }",
+			"/** @template T @typedef {T[]} List */ let x;",
+			"/** @type {(a: string) => void} */ const f = (b) => {};",
+			"/** @type {A} */ function f(a) { const b = a; return b; }",
+			"/** @type {A} */ a.b ??= (c) => c;",
+			"class Foo {}\n/** @implements {Foo} */ class Bar {}",
+			"class Foo {}\n/** @this {Foo} */ function f() {}",
+			"class Foo {} const x = /** @type {Foo} */ (((a) => a)(1));",
+		])("ignores JSDoc in variables like classic from %j", (code) => {
+			const { variables: native } = summarize(
+				nativeUtils,
+				parseNative(code, jsFileName),
+			);
+			const { variables: classic } = summarize(
+				classicUtils,
+				parseClassic(code, jsFileName),
+			);
+
+			expect(native).toEqual(classic);
+		});
+
+		it("counts the same tokens as classic", () => {
+			expect(getTokens(nativeUtils, nativeFile)).toBe(
+				getTokens(classicUtils, parseClassic(sourceText)).replace(
+					"< / div",
+					"</ div",
 				),
 			);
 		});
 
-		it("counts the same tokens as classic", () => {
-			const count = (utils: typeof tsutils, sourceFile: ts.SourceFile) => {
-				const tokens: string[] = [];
-				utils.forEachToken(sourceFile, (token) => {
-					tokens.push(token.getText(sourceFile));
-				});
-				return tokens.join(" ");
-			};
+		it("counts the same tokens in JSDoc as classic", () => {
+			const code = `
+				/** @template T @param {T[]} a @returns {{ b: T }} */ function f(a) {}
+				/** @type {(a: string) => void} */ let x;
+			`;
 
-			expect(count(nativeUtils, nativeFile)).toBe(
-				count(
-					classicUtils,
-					ts.createSourceFile(
-						fileName,
-						sourceText,
-						ts.ScriptTarget.Latest,
-						true,
-					),
-				).replace("< / div", "</ div"),
+			expect(getTokens(nativeUtils, parseNative(code, jsFileName))).toBe(
+				getTokens(classicUtils, parseClassic(code, jsFileName)),
 			);
+		});
+
+		// These come from the shape of TypeScript 7's tree, which is left as it is.
+		it.each([
+			[
+				"visits names after what they name",
+				"/** @callback Cb @param {string} a */",
+				"callback Cb param { string } a",
+				"callback param { string } a Cb",
+			],
+			[
+				"doesn't parse Closure's function types",
+				"/** @typedef {function(number): string} Td */",
+				"typedef { function ( number ) : string } Td",
+				"typedef { function",
+			],
+		])("%s in JSDoc, unlike classic", (_, comment, classic, native) => {
+			const code = `${comment} let x;`;
+
+			expect(getTokens(classicUtils, parseClassic(code, jsFileName))).toBe(
+				`${classic} let x ;`,
+			);
+			expect(
+				getTokens(nativeUtils, parseNative(code, jsFileName)).replace(
+					/ {2,}/,
+					" ",
+				),
+			).toBe(`${native} let x ;`);
 		});
 	},
 );

@@ -47,7 +47,7 @@ describe("isPropertyReadonlyInType", () => {
 		).toBe(true);
 	});
 
-	it.runIf(isTsVersionAtLeast(5, 0)).each([
+	it.each([
 		["Partial<Mutable<Box>>", false],
 		["Partial<Box>", true],
 	])(
@@ -226,6 +226,19 @@ describe("symbolHasReadonlyDeclaration", () => {
 
 		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Will be made private-only soon.
 		expect(symbolHasReadonlyDeclaration(symbol, typeChecker)).toBe(expected);
+	});
+
+	it("returns false when the symbol belongs to a property of an object literal passed into a function that isn't generic", () => {
+		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+			declare function fn(param: { a: number }): void;
+			fn({ a: 1 });
+		`);
+		const statement = sourceFile.statements.at(-1) as ts.ExpressionStatement;
+		const [argument] = (statement.expression as ts.CallExpression).arguments;
+		const symbol = typeChecker.getTypeAtLocation(argument).getProperty("a")!;
+
+		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Will be made private-only soon.
+		expect(symbolHasReadonlyDeclaration(symbol, typeChecker)).toBe(false);
 	});
 
 	if (isTsVersionAtLeast(5, 0)) {
