@@ -77,7 +77,7 @@ export function isBooleanLiteralType(
  * ```
  */
 export function isFalseLiteralType(type: ts.Type): type is FalseLiteralType {
-	return isBooleanLiteralType(type) && type.intrinsicName === "false";
+	return isBooleanLiteralType(type) && getBooleanName(type) === "false";
 }
 
 /**
@@ -163,5 +163,13 @@ export function isTemplateLiteralType(
  * ```
  */
 export function isTrueLiteralType(type: ts.Type): type is TrueLiteralType {
-	return isBooleanLiteralType(type) && type.intrinsicName === "true";
+	return isBooleanLiteralType(type) && getBooleanName(type) === "true";
+}
+
+function getBooleanName(type: BooleanLiteralType): string {
+	return (
+		type.intrinsicName ??
+		// TypeScript 7 has a value instead.
+		String((type as { value?: boolean }).value)
+	);
 }

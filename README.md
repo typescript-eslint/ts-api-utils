@@ -27,6 +27,25 @@ import * as tsutils from "ts-api-utils";
 tsutils.forEachToken(/* ... */);
 ```
 
+### TypeScript 7
+
+`ts-api-utils` can use the API of `typescript@>=7.1.2` on Node.js ^20.19 or >=22.12.
+
+Its type declarations still refer to types that `typescript` only exports before version 7.
+If TypeScript 7 is your only `typescript`, those types are `any`, or type errors without [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/#skipLibCheck).
+To keep them, install TypeScript 6 as `typescript` and TypeScript 7 under another name:
+
+```json
+{
+	"devDependencies": {
+		"typescript": "^6.0.0",
+		"typescript-7": "npm:typescript@^7.1.2"
+	}
+}
+```
+
+`ts-api-utils` then uses TypeScript 6's API at runtime.
+
 ### API
 
 `ts-api-utils` provides many utility functions.

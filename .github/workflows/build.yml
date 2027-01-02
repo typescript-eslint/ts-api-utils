@@ -9,6 +9,10 @@ jobs:
       - run: pnpm build
       - run: node ./lib/index.mjs
       - run: pnpm run lint:package
+      - name: Load the build with only TypeScript 7
+        run: |
+          ln -sfn typescript-7 node_modules/typescript
+          node ./lib/index.mjs
 
     strategy:
       fail-fast: false
