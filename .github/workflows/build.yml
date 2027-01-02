@@ -9,6 +9,12 @@ jobs:
       - run: pnpm build
       - run: node ./lib/index.js
       - run: pnpm run lint:package
+      - if: matrix.node_version != '18.x'
+        name: Load the build with only TypeScript 7
+        run: |
+          ln -sfn typescript-7 node_modules/typescript
+          node ./lib/index.js
+          node ./lib/index.cjs
 
     strategy:
       fail-fast: false

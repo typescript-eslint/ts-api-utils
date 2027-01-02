@@ -145,22 +145,21 @@ export function isIntrinsicESSymbolType(
 	return isTypeFlagSet(type, ts.TypeFlags.ESSymbol);
 }
 
-// ts.TypeFlags.Intrinsic
+// Classic's ts.TypeFlags.Intrinsic, as TypeScript 7's excludes booleans
 const IntrinsicTypeFlags =
-	(ts.TypeFlags as { Intrinsic?: number }).Intrinsic ??
 	ts.TypeFlags.Any |
-		ts.TypeFlags.Unknown |
-		ts.TypeFlags.String |
-		ts.TypeFlags.Number |
-		ts.TypeFlags.BigInt |
-		ts.TypeFlags.Boolean |
-		ts.TypeFlags.BooleanLiteral |
-		ts.TypeFlags.ESSymbol |
-		ts.TypeFlags.Void |
-		ts.TypeFlags.Undefined |
-		ts.TypeFlags.Null |
-		ts.TypeFlags.Never |
-		ts.TypeFlags.NonPrimitive;
+	ts.TypeFlags.Unknown |
+	ts.TypeFlags.String |
+	ts.TypeFlags.Number |
+	ts.TypeFlags.BigInt |
+	ts.TypeFlags.Boolean |
+	ts.TypeFlags.BooleanLiteral |
+	ts.TypeFlags.ESSymbol |
+	ts.TypeFlags.Void |
+	ts.TypeFlags.Undefined |
+	ts.TypeFlags.Null |
+	ts.TypeFlags.Never |
+	ts.TypeFlags.NonPrimitive;
 
 /**
  * A "never" intrinsic type.

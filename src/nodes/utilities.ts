@@ -3,7 +3,10 @@
 
 import ts from "typescript";
 
-import { isTransientSymbolLinksFlagSet } from "../flags";
+import {
+	isNativeTransientSymbol,
+	isReadonlyTransientSymbol,
+} from "../typescript/nativeObjects";
 import {
 	isConstAssertionExpression,
 	isEntityNameExpression,
@@ -22,9 +25,9 @@ export function isBindableObjectDefinePropertyCall(
 		isEntityNameExpression(node.arguments[0]) &&
 		isNumericOrStringLikeLiteral(node.arguments[1]) &&
 		ts.isPropertyAccessExpression(node.expression) &&
-		node.expression.name.escapedText === "defineProperty" &&
+		node.expression.name.text === "defineProperty" &&
 		ts.isIdentifier(node.expression.expression) &&
-		node.expression.expression.escapedText === "Object"
+		node.expression.expression.text === "Object"
 	);
 }
 
@@ -68,28 +71,22 @@ export function isInConstContext(
 					return false;
 				}
 
-				const parameterSymbol =
-					functionSignature.getParameters()[argumentIndex];
-				if (parameterSymbol === undefined || !("links" in parameterSymbol)) {
+				const parameterSymbol = functionSignature.getParameters()[
+					argumentIndex
+				] as ts.Symbol | undefined;
+				if (parameterSymbol === undefined) {
 					return false;
 				}
 
-				const parameterSymbolLinks = (parameterSymbol as ts.TransientSymbol)
-					.links;
-
-				const propertySymbol =
-					parameterSymbolLinks.type?.getProperties()?.[argumentIndex];
-				if (propertySymbol === undefined || !("links" in propertySymbol)) {
-					return false;
-				}
+				const parameterType = isNativeTransientSymbol(parameterSymbol)
+					? typeChecker.getTypeOfSymbol(parameterSymbol)
+					: (parameterSymbol as Partial<ts.TransientSymbol>).links?.type;
+				const propertySymbol = parameterType?.getProperties()[argumentIndex];
 
 				// I believe we only need to check one level deep, regardless of how deep `node` is.
 				return (
-					!!propertySymbol.links &&
-					isTransientSymbolLinksFlagSet(
-						(propertySymbol as ts.TransientSymbol).links,
-						ts.CheckFlags.Readonly,
-					)
+					propertySymbol !== undefined &&
+					isReadonlyTransientSymbol(propertySymbol)
 				);
 			}
 			case ts.SyntaxKind.PrefixUnaryExpression:

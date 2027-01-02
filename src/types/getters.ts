@@ -5,6 +5,10 @@ import ts from "typescript";
 
 import { isNamedDeclarationWithName } from "../nodes/typeGuards";
 import {
+	getConstituents,
+	resolveDeclaration,
+} from "../typescript/nativeObjects";
+import {
 	isIntersectionType,
 	isUnionType,
 	isUniqueESSymbolType,
@@ -25,7 +29,7 @@ export function getCallSignaturesOfType(
 ): readonly ts.Signature[] {
 	if (isUnionType(type)) {
 		const signatures = [];
-		for (const subType of type.types) {
+		for (const subType of getConstituents(type)) {
 			signatures.push(...getCallSignaturesOfType(subType));
 		}
 
@@ -34,7 +38,7 @@ export function getCallSignaturesOfType(
 
 	if (isIntersectionType(type)) {
 		let signatures: readonly ts.Signature[] | undefined;
-		for (const subType of type.types) {
+		for (const subType of getConstituents(type)) {
 			const sig = getCallSignaturesOfType(subType);
 			if (sig.length !== 0) {
 				// if more than one type of the intersection has call signatures, none of them is useful for inference
@@ -97,7 +101,9 @@ export function getWellKnownSymbolPropertyOfType(
 			continue;
 		}
 
-		const declaration = prop.valueDeclaration ?? prop.getDeclarations()?.[0];
+		const declaration = resolveDeclaration(
+			prop.valueDeclaration ?? prop.declarations?.[0],
+		);
 		if (
 			!declaration ||
 			!isNamedDeclarationWithName(declaration) ||
@@ -107,9 +113,11 @@ export function getWellKnownSymbolPropertyOfType(
 			continue;
 		}
 
-		const globalSymbol = typeChecker.getApparentType(
-			typeChecker.getTypeAtLocation(declaration.name.expression),
-		).symbol;
+		const globalSymbol = typeChecker
+			.getApparentType(
+				typeChecker.getTypeAtLocation(declaration.name.expression),
+			)
+			.getSymbol();
 
 		if (
 			prop.escapedName ===
@@ -139,16 +147,14 @@ function getPropertyNameOfWellKnownSymbol(
 		typeChecker
 			.getTypeOfSymbolAtLocation(
 				symbolConstructor,
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access
-				(symbolConstructor as any).valueDeclaration,
+				resolveDeclaration(symbolConstructor.valueDeclaration)!,
 			)
 			.getProperty(symbolName);
 	const knownSymbolType =
 		knownSymbol &&
 		typeChecker.getTypeOfSymbolAtLocation(
 			knownSymbol,
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access
-			(knownSymbol as any).valueDeclaration,
+			resolveDeclaration(knownSymbol.valueDeclaration)!,
 		);
 	if (knownSymbolType && isUniqueESSymbolType(knownSymbolType)) {
 		return knownSymbolType.escapedName;

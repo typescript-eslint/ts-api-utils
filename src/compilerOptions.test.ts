@@ -295,12 +295,14 @@ describe("isCompilerOptionEnabled", () => {
 		).toBe(false);
 		expect(
 			isCompilerOptionEnabled(
+				// eslint-disable-next-line @typescript-eslint/no-deprecated
 				{ esModuleInterop: false, module: ts.ModuleKind.System },
 				"allowSyntheticDefaultImports",
 			),
 		).toBe(true);
 		expect(
 			isCompilerOptionEnabled(
+				// eslint-disable-next-line @typescript-eslint/no-deprecated
 				{ module: ts.ModuleKind.System },
 				"allowSyntheticDefaultImports",
 			),

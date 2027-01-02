@@ -26,6 +26,12 @@ import {
 import { UsageInfo, UsageInfoCallback } from "./usage";
 import { identifierToKeywordKind } from "./utils";
 
+/**
+ * TypeScript 7 copies types and declarations from JSDoc comments into the tree.
+ * Classic only has them under `jsDoc`, which isn't visited.
+ */
+const ReparsedFlag = (ts.NodeFlags as { Reparsed?: number }).Reparsed ?? 0;
+
 // TODO class decorators resolve outside of class, element and parameter decorator resolve inside/at the class
 // TODO computed property name resolves inside/at the class
 // TODO this and super in all of them are resolved outside of the class
@@ -46,6 +52,10 @@ export class UsageWalker {
 			!isModule,
 		);
 		const cb = (node: ts.Node): void => {
+			if (node.flags & ReparsedFlag) {
+				return;
+			}
+
 			if (isBlockScopeBoundary(node)) {
 				return continueWithScope(
 					node,
@@ -357,7 +367,7 @@ export class UsageWalker {
 
 		if (node.body !== undefined) {
 			scope.beginBody();
-			cb(node.body);
+			cb(getLastChild(node)!);
 		}
 
 		scope.end(varCb);
@@ -368,7 +378,7 @@ export class UsageWalker {
 		node: ts.ModuleDeclaration,
 		next: (node: ts.Node, scope: Scope) => void,
 	) {
-		if (node.flags & ts.NodeFlags.GlobalAugmentation) {
+		if (isGlobalAugmentation(node)) {
 			return next(
 				node,
 				this.#scope.createOrReuseNamespaceScope("-global", false, true, false),
@@ -442,7 +452,11 @@ function forEachDestructuringIdentifier<T>(
 	fn: (element: ts.BindingElement & { name: ts.Identifier }) => T,
 ): T | undefined {
 	for (const element of pattern.elements) {
-		if (element.kind !== ts.SyntaxKind.BindingElement) {
+		if (
+			element.kind !== ts.SyntaxKind.BindingElement ||
+			// TypeScript 7's holes are elements without names.
+			!element.name
+		) {
 			continue;
 		}
 
@@ -459,10 +473,35 @@ function forEachDestructuringIdentifier<T>(
 	}
 }
 
+/**
+ * Gets a function's body, which is always its last child.
+ * TypeScript 7.1's `body` is another child if the function has a JSDoc `@type`.
+ */
+function getLastChild(node: ts.Node): ts.Node | undefined {
+	let last: ts.Node | undefined;
+	ts.forEachChild(node, (child) => {
+		last = child;
+	});
+	return last;
+}
+
 function isBlockScopedVariableDeclarationList(
 	declarationList: ts.VariableDeclarationList,
 ): boolean {
 	return (declarationList.flags & ts.NodeFlags.BlockScoped) !== 0;
+}
+
+function isGlobalAugmentation(node: ts.ModuleDeclaration) {
+	return (
+		!!(node.flags & ts.NodeFlags.GlobalAugmentation) ||
+		// TypeScript 7 has no flag for these, and gives them the same `keyword` as
+		// `module global`, so only a missing keyword before the name sets them apart.
+		("keyword" in node &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === "global" &&
+			node.name.pos === (node.modifiers?.end ?? node.pos) &&
+			node.parent.kind !== ts.SyntaxKind.ModuleDeclaration)
+	);
 }
 
 function isNamespaceExported(node: ts.NamespaceDeclaration) {

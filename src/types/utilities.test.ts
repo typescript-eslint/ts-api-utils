@@ -47,6 +47,34 @@ describe("isPropertyReadonlyInType", () => {
 		).toBe(true);
 	});
 
+	it.each([
+		["Partial<Mutable<Box>>", false],
+		["Partial<Box>", true],
+	])(
+		"uses the property's check flags when %s has no modifiersType",
+		(typeText, expected) => {
+			const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+				interface Box { readonly value: string; }
+				type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+				declare const box: ${typeText};
+			`);
+			const node = sourceFile.statements.at(-1) as ts.VariableStatement;
+			const type = typeChecker.getTypeAtLocation(
+				node.declarationList.declarations[0],
+			);
+			type.getProperties();
+			(type as { modifiersType?: ts.Type }).modifiersType = undefined;
+
+			expect(
+				isPropertyReadonlyInType(
+					type,
+					ts.escapeLeadingUnderscores("value"),
+					typeChecker,
+				),
+			).toBe(expected);
+		},
+	);
+
 	it("returns true when the property is from a spread object asserted as const", () => {
 		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
 			declare const base: { value: string };
@@ -198,6 +226,19 @@ describe("symbolHasReadonlyDeclaration", () => {
 
 		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Will be made private-only soon.
 		expect(symbolHasReadonlyDeclaration(symbol, typeChecker)).toBe(expected);
+	});
+
+	it("returns false when the symbol belongs to a property of an object literal passed into a function that isn't generic", () => {
+		const { sourceFile, typeChecker } = createSourceFileAndTypeChecker(`
+			declare function fn(param: { a: number }): void;
+			fn({ a: 1 });
+		`);
+		const statement = sourceFile.statements.at(-1) as ts.ExpressionStatement;
+		const [argument] = (statement.expression as ts.CallExpression).arguments;
+		const symbol = typeChecker.getTypeAtLocation(argument).getProperty("a")!;
+
+		// eslint-disable-next-line @typescript-eslint/no-deprecated -- Will be made private-only soon.
+		expect(symbolHasReadonlyDeclaration(symbol, typeChecker)).toBe(false);
 	});
 
 	if (isTsVersionAtLeast(5, 0)) {
