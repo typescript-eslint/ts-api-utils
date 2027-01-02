@@ -60,7 +60,7 @@ export function isConstAssertionExpression(
 	return (
 		ts.isTypeReferenceNode(node.type) &&
 		ts.isIdentifier(node.type.typeName) &&
-		node.type.typeName.escapedText === "const"
+		node.type.typeName.text === "const"
 	);
 }
 

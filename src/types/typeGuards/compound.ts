@@ -1,5 +1,6 @@
 import * as ts from "typescript";
 
+import { getTarget } from "../../typescript/nativeObjects";
 import { type IntrinsicType, isIntrinsicType } from "./intrinsic";
 import { isTupleType, isTypeReference } from "./objects";
 import { isFreshableType } from "./single";
@@ -42,5 +43,5 @@ export function isFreshableIntrinsicType(
 export function isTupleTypeReference(
 	type: ts.Type,
 ): type is ts.TupleTypeReference {
-	return isTypeReference(type) && isTupleType(type.target);
+	return isTypeReference(type) && isTupleType(getTarget(type));
 }
