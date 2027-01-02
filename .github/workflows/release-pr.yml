@@ -21,8 +21,7 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         if: steps.should_release.outputs.should_release != '0'
-        # Remove --preRelease=rc to propose the stable 3.0.0
-        run: pnpm dlx release-it --preRelease=rc --no-git.push --no-npm.publish --no-github.release --no-gitlab.release
+        run: pnpm dlx release-it --no-git.push --no-npm.publish --no-github.release --no-gitlab.release
 
       - if: steps.should_release.outputs.should_release != '0'
         name: Generate Docs
