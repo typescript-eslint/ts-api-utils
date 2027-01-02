@@ -1,5 +1,11 @@
 # Changelog
 
+# [2.6.0](https://github.com/typescript-eslint/ts-api-utils/compare/v2.5.1...v2.6.0) (2027-01-02)
+
+### Features
+
+- support TypeScript 7 without TypeScript 6 ([#1074](https://github.com/typescript-eslint/ts-api-utils/issues/1074)) ([2b56d03](https://github.com/typescript-eslint/ts-api-utils/commit/2b56d03359dc579a17a003f9498a2daf9b5353a1)), closes [#1051](https://github.com/typescript-eslint/ts-api-utils/issues/1051)
+
 ## [2.5.1](https://github.com/typescript-eslint/ts-api-utils/compare/v2.5.0...v2.5.1) (2026-12-28)
 
 ### Bug Fixes

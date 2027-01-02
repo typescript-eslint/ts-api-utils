@@ -1,6 +1,6 @@
 {
 	"name": "ts-api-utils",
-	"version": "2.5.1",
+	"version": "2.6.0",
 	"description": "Utility functions for working with TypeScript's API. Successor to the wonderful tsutils. 🛠️️",
 	"repository": {
 		"type": "git",
